@@ -1,0 +1,107 @@
+name: Compilar HB Plugins
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows }
+          - { os: macos-15, name: Mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar y probar
+        shell: bash
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DHB_TESTS=ON
+          cmake --build build --config Release --parallel 3
+          for p in chorus reverb delay; do
+            exe=$(find "build/${p}_test_artefacts" -type f \( -name "${p}_test" -o -name "${p}_test.exe" \) | head -1)
+            "$exe"
+          done
+
+      - name: Instaladores Mac (.pkg)
+        if: runner.os == 'macOS'
+        run: |
+          VERSION=$(sed -n 's/^project(hb_plugins VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          while IFS='|' read -r target name slug; do
+            bundle="build/${target}_artefacts/Release/VST3/$name.vst3"
+            codesign --force --deep --sign - "$bundle"
+            lipo "$bundle/Contents/MacOS/$name" -verify_arch x86_64 arm64
+            otool -arch x86_64 -l "$bundle/Contents/MacOS/$name" | grep -qE "(minos|version) 10\.15"
+            installer/build_pkg.sh "$VERSION" "$target" "$name" "$slug"
+            sudo installer -pkg "dist/$slug-$VERSION-Mac.pkg" -target /
+            test -f "/Library/Audio/Plug-Ins/VST3/$name.vst3/Contents/MacOS/$name"
+          done <<'LIST'
+          chorus|HB Vintage Chorus|vintagechorus
+          reverb|Niceverb|niceverb
+          delay|HB Delay|delay
+          LIST
+
+      - name: Instaladores Windows (.exe)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern '^project\(hb_plugins VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $plugins = @(
+            @{ T='chorus'; N='HB Vintage Chorus'; S='vintagechorus'; G='2C1F6A10-8E4B-4F57-9D52-1B0C3E9A4C01' },
+            @{ T='reverb'; N='Niceverb';          S='niceverb';      G='2C1F6A10-8E4B-4F57-9D52-1B0C3E9A4C02' },
+            @{ T='delay';  N='HB Delay';          S='delay';         G='2C1F6A10-8E4B-4F57-9D52-1B0C3E9A4C03' })
+          foreach ($p in $plugins) {
+            & $iscc "/DAppVersion=$version" "/DTarget=$($p.T)" "/DName=$($p.N)" "/DSlug=$($p.S)" "/DGuid=$($p.G)" installer\plugin.iss
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            Start-Process -FilePath "dist\$($p.S)-$version-Windows.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+            if (-not (Test-Path "$env:CommonProgramFiles\VST3\$($p.N).vst3\Contents\x86_64-win\$($p.N).vst3")) { exit 1 }
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hb-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Validar con pluginval
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then OS=macOS; EXE=./pluginval.app/Contents/MacOS/pluginval
+          else OS=Windows; EXE=./pluginval.exe; fi
+          curl -sSLo pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_$OS.zip"
+          7z x -y pv.zip > /dev/null
+          if [ "$OS" = "macOS" ]; then chmod +x "$EXE"; fi
+          for f in build/*_artefacts/Release/VST3/*.vst3; do
+            "$EXE" --strictness-level 5 --validate "$PWD/$f"
+          done
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Crear o actualizar el borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^project(hb_plugins VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" dist/* --clobber
+          else
+            gh release create "v$VERSION" dist/* --draft --target "$GITHUB_SHA" \
+              --title "HB Plugins $VERSION" \
+              --notes "Instaladores sin firma de desarrollador. Mac: clic derecho > Abrir. Windows: Mas informacion > Ejecutar de todas formas."
+          fi

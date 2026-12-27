@@ -1,0 +1,3 @@
+Este instalador copia el plugin VST3 by AsthomHB en la carpeta del sistema.
+
+Cierra tu DAW antes de continuar y vuelve a abrirlo al terminar.
