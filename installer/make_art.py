@@ -7,9 +7,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOGO = os.path.join(HERE, "..", "fonts", "logo.ttf")
 FALLBACK = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-BoldItalic.ttf"
 BEIGE = (243, 232, 208)
-PLUGINS = [("vintagechorus", "HB Vintage Chorus", (232, 137, 74)),
-           ("niceverb", "Niceverb", (226, 149, 145)),
-           ("delay", "HB Delay", (134, 185, 138))]
+PLUGINS = [("vintagechorus", "HB Vintage Chorus", (180, 88, 28)),
+           ("niceverb", "Niceverb", (166, 47, 42)),
+           ("delay", "HB Delay", (47, 107, 76))]
 
 
 def name_image(text, width, colour):

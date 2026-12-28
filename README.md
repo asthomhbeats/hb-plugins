@@ -8,9 +8,7 @@ Tres efectos VST3 (macOS 10.15+ y Windows), hechos con JUCE 8 a partir de los ef
 
 ## Fuente del logo
 
-Copiar el archivo de Early Quake como `fonts/logo.ttf` y volver a compilar. Sin el, se usa una
-fuente provisional. La version DEMO suele permitir solo uso personal: revisar su licencia antes
-de repartir o vender los plugins.
+Shrikhand, de Jonny Pinhorn (SIL Open Font License 1.1, texto en `fonts/OFL.txt`).
 
 ## Compilar
 

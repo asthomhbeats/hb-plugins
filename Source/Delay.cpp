@@ -7,7 +7,7 @@ namespace hb
 {
 const Spec& spec()
 {
-    static const Spec s { "HB Delay", 0xff86b98a, 0xff3f7a4a,
+    static const Spec s { "HB Delay", 0xff2f6b4c, 0xff17422c,
         { { "time",     "Time",     20.0f,  2000.0f,  350.0f,  350.0f,  "ms" },
           { "feedback", "Feedback", 0.0f,   0.95f,    0.475f,  0.4f,    ""   },
           { "lowcut",   "Low cut",  20.0f,  2000.0f,  250.0f,  20.0f,   "Hz" },
@@ -18,7 +18,9 @@ const Spec& spec()
         { { "sync",  "Sync",  delayNames(), 0 },
           { "style", "Style", { "Clean", "Tape", "Analog" }, 1 } },
         { { "pingpong", "Ping-pong", true } },
-        4, 12.0 };
+        { { "ECHO",   { "time", "feedback", "mix" } },
+          { "TONE",   { "lowcut", "highcut", "wow" } },
+          { "OUTPUT", { "output" } } }, "MODE", 12.0 };
     return s;
 }
 

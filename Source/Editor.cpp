@@ -1,4 +1,4 @@
-// Pantalla comun: logo, perillas y botones beige sobre el color de cada plugin.
+// Pantalla comun, vertical y plana: logo, bloques separados por lineas y caja de ayuda.
 #include "Plugin.h"
 #include "Times.h"
 
@@ -6,7 +6,37 @@ namespace hb
 {
 namespace
 {
-const juce::Colour beige (0xfff3e8d0), beigeDark (0xffcdb993), ink (0xff33241b);
+const juce::Colour beige (0xfff3e8d0), beigeDark (0xffcdb993), ink (0xff2a1c14);
+
+// Texto de la caja de ayuda
+juce::String helpFor (const juce::String& id)
+{
+    static const std::pair<const char*, const char*> texts[] = {
+        { "amount",   "Cantidad de chorus que se mezcla con tu sonido." },
+        { "one",      "Modo I: movimiento lento y suave. Con II a la vez: vibracion rapida." },
+        { "two",      "Modo II: mas rapido que el I. Con I a la vez: vibracion rapida." },
+        { "output",   "Volumen de salida." },
+        { "mix",      "Seco y efecto. Al medio suenan los dos; al maximo, solo el efecto." },
+        { "predelay", "Espera antes de que empiece la reverb." },
+        { "decay",    "Cuanto dura la cola." },
+        { "size",     "Tamano del espacio." },
+        { "damping",  "Cuanto antes se apagan los agudos de la cola." },
+        { "mod",      "Movimiento en la cola, para que no suene metalica." },
+        { "lowcut",   "Quita graves al efecto." },
+        { "highcut",  "Quita agudos al efecto." },
+        { "mode",     "Tipo de espacio: cuarto, placa o sala." },
+        { "colour",   "Color de la reverb: brillante, oscuro o vintage." },
+        { "time",     "Tiempo entre repeticiones. Con Sync sigue el tempo." },
+        { "feedback", "Cuantas veces se repite." },
+        { "wow",      "Ondulacion de afinacion, como una cinta." },
+        { "sync",     "Figura musical de las repeticiones, o libre." },
+        { "style",    "Limpio, cinta o analogico." },
+        { "pingpong", "Las repeticiones saltan de un lado al otro." } };
+    for (const auto& t : texts)
+        if (id == t.first)
+            return t.second;
+    return {};
+}
 
 juce::Font logoFont (float height)
 {
@@ -14,7 +44,7 @@ juce::Font logoFont (float height)
     static const auto face = juce::Typeface::createSystemTypefaceFor (BinaryData::logo_ttf, BinaryData::logo_ttfSize);
     return juce::Font (juce::FontOptions (face).withHeight (height));
    #else
-    // Provisional hasta tener el archivo de Early Quake
+    // Sin fonts/logo.ttf
     return juce::Font (juce::FontOptions (juce::Font::getDefaultSerifFontName(), height,
                                           juce::Font::bold | juce::Font::italic));
    #endif
@@ -26,8 +56,8 @@ struct Look : juce::LookAndFeel_V4
 
     explicit Look (juce::Colour a) : accent (a)
     {
-        setColour (juce::Label::textColourId, ink);
-        setColour (juce::Slider::textBoxTextColourId, ink);
+        setColour (juce::Label::textColourId, beige);
+        setColour (juce::Slider::textBoxTextColourId, beige);
         setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         setColour (juce::ComboBox::backgroundColourId, beige);
         setColour (juce::ComboBox::textColourId, ink);
@@ -52,19 +82,17 @@ struct Look : juce::LookAndFeel_V4
             juce::Path p;
             p.addCentredArc (c.x, c.y, r, r, 0.0f, a, b, true);
             g.setColour (colour);
-            g.strokePath (p, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath (p, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         };
-        arc (from, to, ink.withAlpha (0.2f));
+        arc (from, to, juce::Colours::black.withAlpha (0.3f));
         arc (from, angle, beige);
 
-        const float body = r - 8.0f;
+        const float body = r - 6.0f;
         g.setColour (beige);
         g.fillEllipse (c.x - body, c.y - body, 2.0f * body, 2.0f * body);
-        g.setColour (ink.withAlpha (0.55f));
-        g.drawEllipse (c.x - body, c.y - body, 2.0f * body, 2.0f * body, 1.5f);
         g.setColour (ink);
         g.drawLine ({ c.getPointOnCircumference (body * 0.35f, angle),
-                      c.getPointOnCircumference (body * 0.9f, angle) }, 3.0f);
+                      c.getPointOnCircumference (body * 0.92f, angle) }, 3.0f);
     }
 
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool, bool) override
@@ -85,7 +113,7 @@ struct Look : juce::LookAndFeel_V4
 class View : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int cell = 108, row = 126, top = 96, margin = 20;
+    static constexpr int width = 360, margin = 16, header = 138, heading = 26, footer = 76;
 
     explicit View (Processor& p) : processor (p), look (juce::Colour (spec().accent))
     {
@@ -96,11 +124,13 @@ public:
         {
             auto slider = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag,
                                                           juce::Slider::TextBoxBelow);
-            slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 100, 20);
+            slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 100, 18);
             slider->setDoubleClickReturnValue (true, k.def);
+            slider->setComponentID (k.id);
             auto label = std::make_unique<juce::Label> (juce::String(), k.name);
             label->setJustificationType (juce::Justification::centred);
-            label->setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
+            label->setFont (juce::Font (juce::FontOptions (14.0f, juce::Font::bold)));
+            label->setComponentID (k.id);
             addAndMakeVisible (*slider);
             addAndMakeVisible (*label);
             sliderAttachments.push_back (std::make_unique<SliderAttachment> (p.apvts, k.id, *slider));
@@ -111,6 +141,7 @@ public:
         {
             auto box = std::make_unique<juce::ComboBox>();
             box->addItemList (m.items, 1);
+            box->setComponentID (m.id);
             addAndMakeVisible (*box);
             menuAttachments.push_back (std::make_unique<MenuAttachment> (p.apvts, m.id, *box));
             menus.push_back (std::move (box));
@@ -118,6 +149,7 @@ public:
         for (const auto& t : s.toggles)
         {
             auto button = std::make_unique<juce::ToggleButton> (t.name);
+            button->setComponentID (t.id);
             addAndMakeVisible (*button);
             buttonAttachments.push_back (std::make_unique<ButtonAttachment> (p.apvts, t.id, *button));
             buttons.push_back (std::move (button));
@@ -128,63 +160,158 @@ public:
             if (juce::String (s.knobs[i].id) == "time")
                 timeKnob = static_cast<int> (i);
 
-        const int rows = (static_cast<int> (s.knobs.size()) + s.columns - 1) / s.columns;
-        const int controls = static_cast<int> (s.menus.size() + s.toggles.size());
-        setSize (juce::jmax (420, 2 * margin + s.columns * cell), top + rows * row + (controls > 0 ? 62 : 0) + 8);
+        setSize (width, header + sectionsHeight() + heading + 48 + footer);
+        addMouseListener (this, true);
         sendLookAndFeelChange();   // los cuadros de valor se crean con los colores propios
         startTimerHz (20);
         timerCallback();
     }
 
-    ~View() override { setLookAndFeel (nullptr); }
+    ~View() override
+    {
+        removeMouseListener (this);
+        setLookAndFeel (nullptr);
+    }
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (juce::Colour (spec().background));
+        const juce::Colour back (spec().background);
+        g.fillAll (back);
+        paintTitle (g);
+
+        g.setColour (beige.withAlpha (0.85f));
+        g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+        g.drawText ("By AsthomHB", 0, header - 24, width, 16, juce::Justification::centred);
+
+        // Lineas finas y titulo de cada bloque
+        int y = header;
+        auto divider = [&] (const char* title)
+        {
+            g.setColour (beige.withAlpha (0.55f));
+            g.fillRect (margin, y + 2, width - 2 * margin, 1);
+            g.setColour (beige);
+            g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+            g.drawText (title, margin, y + 7, width - 2 * margin, 16, juce::Justification::centred);
+        };
+        for (const auto& section : spec().sections)
+        {
+            divider (section.title);
+            y += heading + rowHeight (section);
+        }
+        divider (spec().switches);
+
+        const auto box = juce::Rectangle<int> (margin, getHeight() - footer + 8, width - 2 * margin, footer - 20).toFloat();
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        g.fillRoundedRectangle (box, 6.0f);
         g.setColour (beige);
-        auto font = logoFont (46.0f);
-        const float wide = juce::GlyphArrangement::getStringWidth (font, spec().title);
-        const float room = static_cast<float> (getWidth() - 2 * margin - 8);
-        if (wide > room)   // nombres largos: letra mas pequena, sin recortar
-            font = logoFont (46.0f * room / wide);
-        g.setFont (font);
-        g.drawFittedText (spec().title, margin, 8, getWidth() - 2 * margin, 52, juce::Justification::centred, 1, 1.0f);
-        g.setColour (ink);
-        g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
-        g.drawText ("By AsthomHB", margin, 60, getWidth() - 2 * margin, 18, juce::Justification::centred);
+        g.setFont (juce::Font (juce::FontOptions (13.0f)));
+        g.drawFittedText (help.isEmpty() ? juce::String ("Pasa el raton por un control para ver que hace.") : help,
+                          box.toNearestInt().reduced (10, 4), juce::Justification::centred, 3, 1.0f);
     }
 
     void resized() override
     {
-        const int columns = spec().columns, total = static_cast<int> (sliders.size());
-        for (int i = 0; i < total; ++i)
+        int y = header;
+        for (const auto& section : spec().sections)
         {
-            const int r = i / columns;
-            const int inRow = juce::jmin (columns, total - r * columns);   // la ultima fila va centrada
-            const int x = (getWidth() - inRow * cell) / 2 + (i % columns) * cell;
-            labels[static_cast<size_t> (i)]->setBounds (x, top + r * row, cell, 20);
-            sliders[static_cast<size_t> (i)]->setBounds (x + 4, top + r * row + 20, cell - 8, 104);
+            const int count = static_cast<int> (section.knobs.size());
+            const int cell = count == 1 ? 180 : (width - 2 * margin) / 3;
+            const int x = (width - count * cell) / 2;
+            for (int i = 0; i < count; ++i)
+            {
+                const auto index = indexOf (section.knobs[static_cast<size_t> (i)]);
+                labels[index]->setBounds (x + i * cell, y + heading, cell, 18);
+                sliders[index]->setBounds (x + i * cell + 4, y + heading + 18, cell - 8, rowHeight (section) - 24);
+            }
+            y += heading + rowHeight (section);
         }
 
         std::vector<juce::Component*> strip;
         for (auto& m : menus)   strip.push_back (m.get());
         for (auto& b : buttons) strip.push_back (b.get());
         const int count = static_cast<int> (strip.size());
-        if (count == 0)
-            return;
-        const int width = juce::jmin (132, (getWidth() - 2 * margin) / count);
-        int x = (getWidth() - count * width) / 2;
+        const int cell = juce::jmin (140, (width - 2 * margin) / juce::jmax (1, count));
+        int x = (width - count * cell) / 2;
         for (auto* c : strip)
         {
-            c->setBounds (x + 4, getHeight() - 52, width - 8, 34);
-            x += width;
+            c->setBounds (x + 4, y + heading + 2, cell - 8, 34);
+            x += cell;
         }
+    }
+
+    void mouseEnter (const juce::MouseEvent& e) override
+    {
+        for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
+            if (c->getComponentID().isNotEmpty())
+            {
+                help = helpFor (c->getComponentID());
+                repaint();
+                return;
+            }
     }
 
 private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using MenuAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
+
+    // Un bloque de una sola perilla la muestra grande (el chorus)
+    static int rowHeight (const Section& s)
+    {
+        if (s.knobs.size() > 1)
+            return 114;
+        return juce::String (s.knobs.front()) == "amount" ? 190 : 124;
+    }
+
+    static int sectionsHeight()
+    {
+        int total = 0;
+        for (const auto& s : spec().sections)
+            total += heading + rowHeight (s);
+        return total;
+    }
+
+    static size_t indexOf (const char* id)
+    {
+        const auto& knobs = spec().knobs;
+        for (size_t i = 0; i < knobs.size(); ++i)
+            if (juce::String (knobs[i].id) == id)
+                return i;
+        jassertfalse;
+        return 0;
+    }
+
+    // Nombre en una o dos lineas, sin recortar
+    void paintTitle (juce::Graphics& g)
+    {
+        const juce::String title (spec().title);
+        juce::StringArray lines { title };
+        const float room = static_cast<float> (width - 2 * margin - 16);
+        auto font = logoFont (54.0f);
+        auto widest = [&]
+        {
+            float w = 0.0f;
+            for (const auto& line : lines)
+                w = juce::jmax (w, juce::GlyphArrangement::getStringWidth (font, line));
+            return w;
+        };
+        if (widest() > room && title.containsChar (' '))
+            lines = { title.upToLastOccurrenceOf (" ", false, false), title.fromLastOccurrenceOf (" ", false, false) };
+        if (widest() > room)
+            font = logoFont (54.0f * room / widest());
+
+        const int lineHeight = 48, total = lineHeight * lines.size();
+        int y = (header - 24 - total) / 2 + 4;
+        g.setFont (font);
+        for (const auto& line : lines)
+        {
+            g.setColour (juce::Colour (spec().accent));
+            g.drawText (line, 3, y + 3, width, lineHeight + 8, juce::Justification::centred, false);
+            g.setColour (beige);
+            g.drawText (line, 0, y, width, lineHeight + 8, juce::Justification::centred, false);
+            y += lineHeight;
+        }
+    }
 
     void timerCallback() override
     {
@@ -207,6 +334,7 @@ private:
 
     Processor& processor;
     Look look;
+    juce::String help;
     std::vector<std::unique_ptr<juce::Slider>> sliders;
     std::vector<std::unique_ptr<juce::Label>> labels;
     std::vector<std::unique_ptr<juce::ComboBox>> menus;

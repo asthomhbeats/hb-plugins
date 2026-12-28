@@ -6,12 +6,12 @@ namespace hb
 {
 const Spec& spec()
 {
-    static const Spec s { "HB Vintage Chorus", 0xffe8894a, 0xffb85a22,
+    static const Spec s { "HB Vintage Chorus", 0xffb4581c, 0xff7a3608,
         { { "amount", "Chorus", 0.0f, 1.0f, 0.5f, 0.7f, "" },
           { "output", "Output", -18.0f, 12.0f, -3.0f, 0.0f, "dB" } },
         {},
         { { "one", "I", true }, { "two", "II", false } },
-        2, 0.05 };
+        { { "CHORUS", { "amount" } }, { "OUTPUT", { "output" } } }, "JUNO", 0.05 };
     return s;
 }
 

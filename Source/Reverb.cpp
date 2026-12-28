@@ -6,7 +6,7 @@ namespace hb
 {
 const Spec& spec()
 {
-    static const Spec s { "Niceverb", 0xffe29591, 0xffb4514f,
+    static const Spec s { "Niceverb", 0xffa62f2a, 0xff6e1714,
         { { "decay",    "Decay",    0.2f,    20.0f,    3.0f,    3.0f,     "s"  },
           { "size",     "Size",     0.0f,    1.0f,     0.5f,    0.5f,     ""   },
           { "predelay", "Predelay", 0.0f,    250.0f,   60.0f,   20.0f,    "ms" },
@@ -19,7 +19,9 @@ const Spec& spec()
         { { "mode",   "Mode",   { "Room", "Plate", "Hall" }, 2 },
           { "colour", "Colour", { "Bright", "Dark", "Vintage" }, 2 } },
         {},
-        5, 20.0 };
+        { { "REVERB", { "mix", "predelay", "decay" } },
+          { "SHAPE",  { "size", "damping", "mod" } },
+          { "TONE",   { "lowcut", "highcut", "output" } } }, "MODE", 20.0 };
     return s;
 }
 

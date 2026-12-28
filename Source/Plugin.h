@@ -26,6 +26,9 @@ struct Knob
 struct Menu   { const char* id; const char* name; juce::StringArray items; int def; };
 struct Toggle { const char* id; const char* name; bool def; };
 
+// Bloque de la pantalla: titulo y perillas en el orden en que se ven
+struct Section { const char* title; std::vector<const char*> knobs; };
+
 struct Spec
 {
     const char* title;
@@ -33,7 +36,8 @@ struct Spec
     std::vector<Knob> knobs;
     std::vector<Menu> menus;
     std::vector<Toggle> toggles;
-    int columns;          // perillas por fila
+    std::vector<Section> sections;
+    const char* switches; // titulo del bloque de menus y botones
     double tailSeconds;
 };
 
