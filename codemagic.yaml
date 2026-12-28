@@ -1,0 +1,33 @@
+# Compilacion de los instaladores de Mac en codemagic.io (se lanza a mano: "Start new build")
+workflows:
+  mac:
+    name: Instaladores Mac
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Compilar y probar
+        script: |
+          set -e
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DHB_TESTS=ON
+          cmake --build build --parallel 8
+          for p in chorus reverb delay; do
+            "$(find "build/${p}_test_artefacts" -type f -name "${p}_test" | head -1)"
+          done
+      - name: Firmar y crear los .pkg
+        script: |
+          set -e
+          VERSION=$(sed -n 's/^project(hb_plugins VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          while IFS='|' read -r target name slug; do
+            bundle="build/${target}_artefacts/Release/VST3/$name.vst3"
+            codesign --force --deep --sign - "$bundle"
+            lipo "$bundle/Contents/MacOS/$name" -verify_arch x86_64 arm64
+            installer/build_pkg.sh "$VERSION" "$target" "$name" "$slug"
+          done <<'LIST'
+          chorus|HB Vintage Chorus|vintagechorus
+          reverb|Niceverb|niceverb
+          delay|HB Delay|delay
+          LIST
+    artifacts:
+      - dist/*.pkg
