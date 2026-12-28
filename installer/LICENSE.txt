@@ -20,15 +20,15 @@ Eres responsable de tener los derechos del audio que cargues o proceses.
 5. Sin garantia
 HB Plugins se entrega "tal cual", sin garantia de ningun tipo. Puede producir
 niveles altos de sonido: baja el volumen de tus monitores o auriculares al
-probar ajustes nuevos, sobre todo con el boton de azar.
+probar ajustes nuevos.
 
 6. Limite de responsabilidad
 En la medida que lo permita la ley, AsthomHB no responde de danos ni perdidas
 derivados del uso del programa.
 
 7. Privacidad
-HB Plugins no recopila datos ni se conecta a internet. Guarda tus ajustes y
-presets solo en tu ordenador.
+HB Plugins no recopila datos ni se conecta a internet. Tu DAW guarda tus
+ajustes dentro del proyecto.
 
 Componentes de terceros
 HB Plugins esta hecho con JUCE (https://juce.com).
