@@ -19,12 +19,13 @@ workflows:
         script: |
           set -e
           VERSION=$(sed -n 's/^project(hb_plugins VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          while IFS='|' read -r target name slug; do
+          while IFS='|' read -r -u 3 target name slug; do
             bundle="build/${target}_artefacts/Release/VST3/$name.vst3"
             codesign --force --deep --sign - "$bundle"
-            lipo "$bundle/Contents/MacOS/$name" -verify_arch x86_64 arm64
+            archs=" $(lipo -archs "$bundle/Contents/MacOS/$name") "; echo "Arquitecturas:$archs"
+            [[ "$archs" == *" x86_64 "* && "$archs" == *" arm64 "* ]]
             installer/build_pkg.sh "$VERSION" "$target" "$name" "$slug"
-          done <<'LIST'
+          done 3<<'LIST'
           chorus|HB Vintage Chorus|vintagechorus
           reverb|Niceverb|niceverb
           delay|HB Delay|delay

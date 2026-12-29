@@ -35,17 +35,18 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           VERSION=$(sed -n 's/^project(hb_plugins VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          while IFS='|' read -r target name slug; do
+          while IFS='|' read -r -u 3 target name slug; do
             bundle="build/${target}_artefacts/Release/VST3/$name.vst3"
             codesign --force --deep --sign - "$bundle"
-            lipo "$bundle/Contents/MacOS/$name" -verify_arch x86_64 arm64
+            archs=" $(lipo -archs "$bundle/Contents/MacOS/$name") "; echo "Arquitecturas:$archs"
+            [[ "$archs" == *" x86_64 "* && "$archs" == *" arm64 "* ]]
             otool -arch x86_64 -l "$bundle/Contents/MacOS/$name" | grep -qE "(minos|version) 10\.15"
             # Tambien el .vst3 suelto, comprimido
             mkdir -p dist && ditto -c -k --keepParent "$bundle" "dist/$slug-$VERSION-Mac-vst3.zip"
             installer/build_pkg.sh "$VERSION" "$target" "$name" "$slug"
             sudo installer -pkg "dist/$slug-$VERSION-Mac.pkg" -target /
             test -f "/Library/Audio/Plug-Ins/VST3/$name.vst3/Contents/MacOS/$name"
-          done <<'LIST'
+          done 3<<'LIST'
           chorus|HB Vintage Chorus|vintagechorus
           reverb|Niceverb|niceverb
           delay|HB Delay|delay
