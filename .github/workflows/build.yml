@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, name: Windows }
-          - { os: macos-15-intel, name: Mac }
+          - { os: macos-15, name: Mac }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -40,6 +40,8 @@ jobs:
             codesign --force --deep --sign - "$bundle"
             lipo "$bundle/Contents/MacOS/$name" -verify_arch x86_64 arm64
             otool -arch x86_64 -l "$bundle/Contents/MacOS/$name" | grep -qE "(minos|version) 10\.15"
+            # Tambien el .vst3 suelto, comprimido
+            mkdir -p dist && ditto -c -k --keepParent "$bundle" "dist/$slug-$VERSION-Mac-vst3.zip"
             installer/build_pkg.sh "$VERSION" "$target" "$name" "$slug"
             sudo installer -pkg "dist/$slug-$VERSION-Mac.pkg" -target /
             test -f "/Library/Audio/Plug-Ins/VST3/$name.vst3/Contents/MacOS/$name"

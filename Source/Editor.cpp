@@ -1,4 +1,4 @@
-// Pantalla comun, vertical y plana: logo, bloques separados por lineas y caja de ayuda.
+// Pantalla comun, horizontal y plana: logo, bloques separados por lineas y caja de ayuda.
 #include "Plugin.h"
 #include "Times.h"
 
@@ -92,7 +92,7 @@ struct Look : juce::LookAndFeel_V4
         g.fillEllipse (c.x - body, c.y - body, 2.0f * body, 2.0f * body);
         g.setColour (ink);
         g.drawLine ({ c.getPointOnCircumference (body * 0.35f, angle),
-                      c.getPointOnCircumference (body * 0.92f, angle) }, 3.0f);
+                      c.getPointOnCircumference (body * 0.92f, angle) }, 4.0f);
     }
 
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool, bool) override
@@ -113,7 +113,7 @@ struct Look : juce::LookAndFeel_V4
 class View : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int width = 360, margin = 16, header = 138, heading = 26, footer = 76;
+    static constexpr int margin = 16, header = 96, heading = 26, footer = 96;
 
     explicit View (Processor& p) : processor (p), look (juce::Colour (spec().accent))
     {
@@ -160,7 +160,7 @@ public:
             if (juce::String (s.knobs[i].id) == "time")
                 timeKnob = static_cast<int> (i);
 
-        setSize (width, header + sectionsHeight() + heading + 48 + footer);
+        setSize (contentWidth(), header + heading + rowHeight() + footer);
         addMouseListener (this, true);
         sendLookAndFeelChange();   // los cuadros de valor se crean con los colores propios
         startTimerHz (20);
@@ -181,62 +181,65 @@ public:
 
         g.setColour (beige.withAlpha (0.85f));
         g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-        g.drawText ("By AsthomHB", 0, header - 24, width, 16, juce::Justification::centred);
+        g.drawText ("By AsthomHB", 0, header - 22, getWidth(), 16, juce::Justification::centred);
 
-        // Lineas finas y titulo de cada bloque
-        int y = header;
-        auto divider = [&] (const char* title)
+        // Lineas finas: bloques lado a lado y franja inferior
+        auto heading_ = [&] (const char* title, int x, int y, int w)
         {
-            g.setColour (beige.withAlpha (0.55f));
-            g.fillRect (margin, y + 2, width - 2 * margin, 1);
             g.setColour (beige);
             g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-            g.drawText (title, margin, y + 7, width - 2 * margin, 16, juce::Justification::centred);
+            g.drawText (title, x, y + 7, w, 16, juce::Justification::centred);
         };
-        for (const auto& section : spec().sections)
-        {
-            divider (section.title);
-            y += heading + rowHeight (section);
-        }
-        divider (spec().switches);
+        const int bottom = header + heading + rowHeight();
+        g.setColour (beige.withAlpha (0.55f));
+        g.fillRect (margin, header + 2, getWidth() - 2 * margin, 1);
+        g.fillRect (margin, bottom + 4, getWidth() - 2 * margin, 1);
 
-        const auto box = juce::Rectangle<int> (margin, getHeight() - footer + 8, width - 2 * margin, footer - 20).toFloat();
+        int x = sectionsStart();
+        for (size_t i = 0; i < spec().sections.size(); ++i)
+        {
+            const auto& section = spec().sections[i];
+            const int w = static_cast<int> (section.knobs.size()) * cellWidth();
+            if (i > 0)
+            {
+                g.setColour (beige.withAlpha (0.3f));
+                g.fillRect (x, header + 12, 1, heading + rowHeight() - 16);
+            }
+            heading_ (section.title, x, header, w);
+            x += w;
+        }
+        heading_ (spec().switches, margin, bottom + 4, switchesWidth());
+
+        const auto box = juce::Rectangle<int> (margin + switchesWidth() + 12, bottom + 14,
+                                               getWidth() - 2 * margin - switchesWidth() - 12, footer - 28).toFloat();
         g.setColour (juce::Colours::black.withAlpha (0.22f));
         g.fillRoundedRectangle (box, 6.0f);
         g.setColour (beige);
         g.setFont (juce::Font (juce::FontOptions (13.0f)));
         g.drawFittedText (help.isEmpty() ? juce::String ("Pasa el raton por un control para ver que hace.") : help,
-                          box.toNearestInt().reduced (10, 4), juce::Justification::centred, 3, 1.0f);
+                          box.toNearestInt().reduced (10, 4), juce::Justification::centred, 4, 1.0f);
     }
 
     void resized() override
     {
-        int y = header;
+        const int cell = cellWidth();
+        int x = sectionsStart();
         for (const auto& section : spec().sections)
-        {
-            const int count = static_cast<int> (section.knobs.size());
-            const int cell = count == 1 ? 180 : (width - 2 * margin) / 3;
-            const int x = (width - count * cell) / 2;
-            for (int i = 0; i < count; ++i)
+            for (const auto* id : section.knobs)
             {
-                const auto index = indexOf (section.knobs[static_cast<size_t> (i)]);
-                labels[index]->setBounds (x + i * cell, y + heading, cell, 18);
-                sliders[index]->setBounds (x + i * cell + 4, y + heading + 18, cell - 8, rowHeight (section) - 24);
+                const auto index = indexOf (id);
+                labels[index]->setBounds (x, header + heading, cell, 18);
+                sliders[index]->setBounds (x + 4, header + heading + 18, cell - 8, rowHeight() - 18);
+                x += cell;
             }
-            y += heading + rowHeight (section);
-        }
 
         std::vector<juce::Component*> strip;
         for (auto& m : menus)   strip.push_back (m.get());
         for (auto& b : buttons) strip.push_back (b.get());
-        const int count = static_cast<int> (strip.size());
-        const int cell = juce::jmin (140, (width - 2 * margin) / juce::jmax (1, count));
-        int x = (width - count * cell) / 2;
-        for (auto* c : strip)
-        {
-            c->setBounds (x + 4, y + heading + 2, cell - 8, 34);
-            x += cell;
-        }
+        const int y = header + heading + rowHeight() + 4 + heading + 6;
+        const int w = switchesWidth() / juce::jmax (1, static_cast<int> (strip.size()));
+        for (size_t i = 0; i < strip.size(); ++i)
+            strip[i]->setBounds (margin + static_cast<int> (i) * w + 3, y, w - 6, 34);
     }
 
     void mouseEnter (const juce::MouseEvent& e) override
@@ -255,20 +258,17 @@ private:
     using MenuAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
 
-    // Un bloque de una sola perilla la muestra grande (el chorus)
-    static int rowHeight (const Section& s)
-    {
-        if (s.knobs.size() > 1)
-            return 114;
-        return juce::String (s.knobs.front()) == "amount" ? 190 : 124;
-    }
+    static int knobCount()   { return static_cast<int> (spec().knobs.size()); }
+    // Con una o dos perillas (chorus) se muestran grandes
+    static int cellWidth()   { return knobCount() <= 2 ? 170 : 88; }
+    static int rowHeight()   { return knobCount() <= 2 ? 176 : 118; }
+    static int contentWidth() { return juce::jmax (540, 2 * margin + knobCount() * cellWidth()); }
+    int sectionsStart() const { return (getWidth() - knobCount() * cellWidth()) / 2; }
 
-    static int sectionsHeight()
+    static int switchesWidth()
     {
-        int total = 0;
-        for (const auto& s : spec().sections)
-            total += heading + rowHeight (s);
-        return total;
+        const int count = static_cast<int> (spec().menus.size() + spec().toggles.size());
+        return count * (spec().menus.empty() ? 70 : 112);
     }
 
     static size_t indexOf (const char* id)
@@ -281,36 +281,20 @@ private:
         return 0;
     }
 
-    // Nombre en una o dos lineas, sin recortar
+    // Nombre en una linea, sin recortar
     void paintTitle (juce::Graphics& g)
     {
         const juce::String title (spec().title);
-        juce::StringArray lines { title };
-        const float room = static_cast<float> (width - 2 * margin - 16);
-        auto font = logoFont (54.0f);
-        auto widest = [&]
-        {
-            float w = 0.0f;
-            for (const auto& line : lines)
-                w = juce::jmax (w, juce::GlyphArrangement::getStringWidth (font, line));
-            return w;
-        };
-        if (widest() > room && title.containsChar (' '))
-            lines = { title.upToLastOccurrenceOf (" ", false, false), title.fromLastOccurrenceOf (" ", false, false) };
-        if (widest() > room)
-            font = logoFont (54.0f * room / widest());
-
-        const int lineHeight = 48, total = lineHeight * lines.size();
-        int y = (header - 24 - total) / 2 + 4;
+        const float room = static_cast<float> (getWidth() - 2 * margin - 16);
+        auto font = logoFont (50.0f);
+        const float wide = juce::GlyphArrangement::getStringWidth (font, title);
+        if (wide > room)
+            font = logoFont (50.0f * room / wide);
         g.setFont (font);
-        for (const auto& line : lines)
-        {
-            g.setColour (juce::Colour (spec().accent));
-            g.drawText (line, 3, y + 3, width, lineHeight + 8, juce::Justification::centred, false);
-            g.setColour (beige);
-            g.drawText (line, 0, y, width, lineHeight + 8, juce::Justification::centred, false);
-            y += lineHeight;
-        }
+        g.setColour (juce::Colour (spec().accent));
+        g.drawText (title, 3, 17, getWidth(), 58, juce::Justification::centred, false);
+        g.setColour (beige);
+        g.drawText (title, 0, 14, getWidth(), 58, juce::Justification::centred, false);
     }
 
     void timerCallback() override
